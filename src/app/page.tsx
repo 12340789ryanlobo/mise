@@ -4,6 +4,8 @@ import SearchBar from "@/components/SearchBar";
 import CuisineCard from "@/components/CuisineCard";
 import Link from "next/link";
 
+export const dynamic = "force-dynamic";
+
 const CATEGORY_PILLS = ["Beef", "Chicken", "Seafood", "Pasta", "Dessert", "Vegetarian", "Breakfast", "Side", "Lamb"];
 
 export default async function Home() {

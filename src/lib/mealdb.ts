@@ -47,9 +47,10 @@ export async function getRandomRecipes(count: number = 10): Promise<Recipe[]> {
   const seen = new Set<string>();
   const recipes: Recipe[] = [];
 
-  // Fetch extra to account for duplicates from random endpoint
-  const promises = Array.from({ length: count * 2 }, () =>
-    fetch(`${BASE}/random.php`, { cache: "no-store" }).then((r) => r.json())
+  // Each fetch gets a unique URL to prevent Next.js request deduplication
+  const promises = Array.from({ length: count * 2 }, (_, i) =>
+    fetch(`${BASE}/random.php?_=${Date.now()}_${i}`, { cache: "no-store" })
+      .then((r) => r.json())
   );
   const results = await Promise.all(promises);
 
