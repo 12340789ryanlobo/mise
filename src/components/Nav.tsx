@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Show, UserButton } from "@clerk/nextjs";
 
 export default function Nav() {
   const pathname = usePathname();
@@ -26,7 +27,23 @@ export default function Nav() {
         </Link>
       </div>
       <div className="flex gap-3 items-center">
-        {/* Clerk buttons added later */}
+        <Show when="signed-out">
+          <Link
+            href="/sign-in"
+            className="border border-cream/15 text-cream px-4 py-2 rounded-lg text-sm hover:border-cream/30 transition-colors"
+          >
+            Sign in
+          </Link>
+          <Link
+            href="/sign-up"
+            className="bg-accent text-cream px-4 py-2 rounded-lg text-sm hover:bg-accent-hover transition-colors"
+          >
+            Sign up
+          </Link>
+        </Show>
+        <Show when="signed-in">
+          <UserButton />
+        </Show>
       </div>
     </nav>
   );
