@@ -9,7 +9,7 @@ export default function RecipeCard({ recipe }: { recipe: RecipePreview }) {
       <div className="bg-cream/[0.03] border border-cream/[0.06] rounded-2xl overflow-hidden transition-all hover:border-cream/[0.12] hover:-translate-y-0.5">
         <div className="relative aspect-square overflow-hidden bg-cream/[0.02]">
           <Image
-            src={`${recipe.thumbnail}/preview`}
+            src={recipe.thumbnail}
             alt={recipe.name}
             fill
             className="object-cover scale-105 group-hover:scale-110 transition-transform duration-500"
