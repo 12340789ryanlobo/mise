@@ -44,13 +44,26 @@ export async function getRecipeById(id: string): Promise<Recipe | null> {
 }
 
 export async function getRandomRecipes(count: number = 10): Promise<Recipe[]> {
-  const promises = Array.from({ length: count }, () =>
+  const seen = new Set<string>();
+  const recipes: Recipe[] = [];
+
+  // Fetch extra to account for duplicates from random endpoint
+  const promises = Array.from({ length: count * 2 }, () =>
     fetch(`${BASE}/random.php`).then((r) => r.json())
   );
   const results = await Promise.all(promises);
-  return results
-    .filter((d) => d.meals && d.meals.length > 0)
-    .map((d) => toRecipe(d.meals[0]));
+
+  for (const d of results) {
+    if (!d.meals || d.meals.length === 0) continue;
+    const recipe = toRecipe(d.meals[0]);
+    if (!seen.has(recipe.id)) {
+      seen.add(recipe.id);
+      recipes.push(recipe);
+    }
+    if (recipes.length >= count) break;
+  }
+
+  return recipes;
 }
 
 export async function filterByCategory(category: string): Promise<MealDBFilterResult[]> {
