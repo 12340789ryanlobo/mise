@@ -6,6 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import DifficultyBadge from "@/components/DifficultyBadge";
 import CategoryPills from "@/components/CategoryPills";
+import SaveButton from "@/components/SaveButton";
 import type { Recipe } from "@/lib/types";
 
 const CATEGORIES = ["All", "Beef", "Chicken", "Seafood", "Pasta", "Dessert", "Vegetarian", "Breakfast", "Side"];
@@ -104,9 +105,10 @@ function ExploreContent() {
                 Video available
               </div>
             )}
-            <button className="absolute top-5 right-5 bg-black/50 backdrop-blur-sm rounded-full w-11 h-11 flex items-center justify-center hover:bg-accent transition-all">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-cream"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
-            </button>
+            <SaveButton
+              recipe={current}
+              className="absolute top-5 right-5 bg-black/50 backdrop-blur-sm rounded-full w-11 h-11 flex items-center justify-center hover:bg-accent"
+            />
             <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/85 to-transparent px-9 pb-8 pt-12">
               <div className="flex gap-2 mb-3">
                 <span className="bg-accent/80 text-white text-[0.7rem] font-semibold px-3 py-1 rounded-full">{current.area}</span>

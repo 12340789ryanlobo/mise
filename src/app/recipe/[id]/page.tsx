@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import DifficultyBadge from "@/components/DifficultyBadge";
+import SaveButton from "@/components/SaveButton";
 
 export default async function RecipePage({
   params,
@@ -39,9 +40,10 @@ export default async function RecipePage({
           <div className="relative aspect-[4/3]">
             <Image src={recipe.thumbnail} alt={recipe.name} fill className="object-cover" sizes="50vw" priority />
           </div>
-          <button className="absolute top-4 right-4 bg-black/60 backdrop-blur-sm rounded-full w-11 h-11 flex items-center justify-center hover:bg-accent transition-all">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-cream"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
-          </button>
+          <SaveButton
+            recipe={recipe}
+            className="absolute top-4 right-4 bg-black/60 backdrop-blur-sm rounded-full w-11 h-11 flex items-center justify-center hover:bg-accent"
+          />
           {youtubeId && (
             <a
               href={recipe.youtube!}
