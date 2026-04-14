@@ -168,20 +168,15 @@ export default async function Home() {
               Edit preferences →
             </Link>
           </div>
-          <div className="px-12 grid grid-cols-4 gap-6 mb-16">
-            {recommendedRecipes.map((r) => (
-              <RecipeCard
-                key={r.id}
-                recipe={{
-                  id: r.id,
-                  name: r.name,
-                  thumbnail: r.thumbnail,
-                  area: r.area,
-                  difficulty: r.difficulty,
-                }}
-              />
-            ))}
-          </div>
+          <DifficultyFilter
+            recipes={recommendedRecipes.map((r) => ({
+              id: r.id,
+              name: r.name,
+              thumbnail: r.thumbnail,
+              area: r.area,
+              difficulty: r.difficulty,
+            }))}
+          />
           <div className="mx-12 h-px bg-cream/[0.06] mb-14" />
         </>
       )}
