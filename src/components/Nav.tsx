@@ -25,6 +25,14 @@ export default function Nav() {
         >
           Cookbook
         </Link>
+        <Show when="signed-in">
+          <Link
+            href="/preferences"
+            className={pathname === "/preferences" ? "text-cream" : "text-muted hover:text-cream transition-colors"}
+          >
+            Preferences
+          </Link>
+        </Show>
       </div>
       <div className="flex gap-3 items-center">
         <Show when="signed-out">
