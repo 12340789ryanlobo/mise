@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useUser } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 
 const FLAGS: Record<string, string> = {
   Italian: "🇮🇹", Japanese: "🇯🇵", Mexican: "🇲🇽", Indian: "🇮🇳",
@@ -14,16 +15,29 @@ const FLAGS: Record<string, string> = {
   Croatian: "🇭🇷", Tunisian: "🇹🇳", Filipino: "🇵🇭", Russian: "🇷🇺",
 };
 
+const REGIONS: { name: string; areas: string[] }[] = [
+  { name: "Asia", areas: ["Thai", "Japanese", "Indian", "Chinese", "Malaysian", "Vietnamese", "Korean", "Filipino"] },
+  { name: "Europe", areas: ["Italian", "French", "Greek", "Spanish", "British", "Irish", "Croatian", "Polish", "Dutch", "Portuguese", "Russian"] },
+  { name: "Middle East & Africa", areas: ["Moroccan", "Egyptian", "Kenyan", "Tunisian", "Turkish"] },
+  { name: "Americas", areas: ["Mexican", "American", "Jamaican", "Canadian"] },
+];
+
+interface CuisineImage {
+  area: string;
+  thumbnail: string;
+}
+
 export default function PreferencesPage() {
   const { isLoaded, isSignedIn } = useUser();
   const router = useRouter();
 
-  const [cuisines, setCuisines] = useState<string[]>([]);
+  const [cuisineImages, setCuisineImages] = useState<Record<string, string>>({});
   const [categories, setCategories] = useState<string[]>([]);
   const [selectedCuisines, setSelectedCuisines] = useState<string[]>([]);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (isLoaded && !isSignedIn) router.push("/sign-in");
@@ -33,23 +47,41 @@ export default function PreferencesPage() {
     if (!isSignedIn) return;
 
     Promise.all([
-      fetch("/api/recipes/areas").then((r) => r.json()),
       fetch("/api/recipes/categories").then((r) => r.json()),
       fetch("/api/preferences").then((r) => r.json()),
-    ]).then(([areasData, catsData, prefs]) => {
-      setCuisines(areasData.areas ?? []);
+    ]).then(([catsData, prefs]) => {
       setCategories((catsData.categories ?? []).map((c: { strCategory: string }) => c.strCategory));
       setSelectedCuisines(prefs.cuisines ?? []);
       setSelectedCategories(prefs.categories ?? []);
+      setLoading(false);
+    });
+
+    // Fetch a representative dish image for each cuisine
+    const allAreas = REGIONS.flatMap((r) => r.areas);
+    Promise.all(
+      allAreas.map((area) =>
+        fetch(`/api/recipes/search?q=${encodeURIComponent(area)}`)
+          .then((r) => r.json())
+          .then((data) => ({
+            area,
+            thumbnail: data.recipes?.[0]?.thumbnail || "",
+          }))
+      )
+    ).then((results: CuisineImage[]) => {
+      const map: Record<string, string> = {};
+      for (const r of results) {
+        if (r.thumbnail) map[r.area] = r.thumbnail;
+      }
+      setCuisineImages(map);
     });
   }, [isSignedIn]);
 
-  function toggleCuisine(c: string) {
+  const toggleCuisine = useCallback((c: string) => {
     setSelectedCuisines((prev) =>
       prev.includes(c) ? prev.filter((x) => x !== c) : [...prev, c]
     );
     setSaved(false);
-  }
+  }, []);
 
   function toggleCategory(c: string) {
     setSelectedCategories((prev) =>
@@ -69,47 +101,93 @@ export default function PreferencesPage() {
     setSaved(true);
   }
 
-  if (!isLoaded || !isSignedIn) return null;
+  if (!isLoaded || !isSignedIn || loading) {
+    return <div className="flex items-center justify-center min-h-[60vh] text-muted">Loading...</div>;
+  }
 
   return (
-    <main className="min-h-screen px-12 py-16">
-      <p className="text-xs uppercase tracking-[3px] text-accent font-semibold mb-3">
-        Personalize
-      </p>
-      <h1 className="font-serif text-5xl font-bold tracking-tight mb-2">
-        Your Preferences
-      </h1>
-      <p className="text-muted mb-14 max-w-lg">
-        Pick your favorite cuisines and categories. We'll tailor your homepage recommendations.
-      </p>
+    <main className="min-h-screen pb-24">
+      {/* Header */}
+      <div className="px-16 pt-14 pb-0">
+        <p className="text-[0.7rem] uppercase tracking-[3px] text-accent font-semibold mb-3">
+          Preferences
+        </p>
+        <h1 className="font-serif text-5xl font-bold tracking-tight mb-2">
+          What do you love to eat?
+        </h1>
+        <p className="text-muted text-[0.95rem] leading-relaxed max-w-lg">
+          Pick the cuisines you're drawn to. We'll use these to find recipes you'll actually want to cook.
+        </p>
+      </div>
 
-      {/* Cuisines */}
-      <section className="mb-14">
-        <h2 className="font-serif text-2xl font-semibold mb-6">Favorite Cuisines</h2>
-        <div className="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-8 gap-3">
-          {cuisines.map((area) => {
-            const active = selectedCuisines.includes(area);
-            return (
-              <button
-                key={area}
-                onClick={() => toggleCuisine(area)}
-                className={`rounded-xl py-6 px-3 text-center transition-all border ${
-                  active
-                    ? "border-accent bg-accent/10 text-cream"
-                    : "border-cream/[0.06] bg-cream/[0.03] text-cream/70 hover:border-cream/20"
-                }`}
-              >
-                <div className="text-2xl mb-2">{FLAGS[area] || "🌍"}</div>
-                <div className="text-xs font-medium leading-tight">{area}</div>
-              </button>
-            );
-          })}
+      {/* Cuisine regions */}
+      {REGIONS.map((region) => (
+        <div key={region.name} className="mt-10 px-16">
+          <div className="flex items-center gap-4 mb-5">
+            <h2 className="font-serif text-lg font-semibold">{region.name}</h2>
+            <div className="flex-1 h-px bg-cream/[0.06]" />
+          </div>
+          <div className="flex gap-3.5 overflow-x-auto pb-3" style={{ WebkitOverflowScrolling: "touch" }}>
+            {region.areas.map((area) => {
+              const active = selectedCuisines.includes(area);
+              const img = cuisineImages[area];
+              return (
+                <button
+                  key={area}
+                  onClick={() => toggleCuisine(area)}
+                  className={`relative flex-shrink-0 w-[155px] h-[210px] rounded-2xl overflow-hidden transition-all duration-300 border-2 ${
+                    active
+                      ? "border-accent shadow-[0_4px_20px_rgba(196,71,42,0.2)]"
+                      : "border-transparent hover:-translate-y-1"
+                  }`}
+                >
+                  {img ? (
+                    <Image
+                      src={img}
+                      alt={area}
+                      fill
+                      className={`object-cover transition-all duration-400 ${
+                        active
+                          ? "brightness-[0.35] saturate-110"
+                          : "brightness-50 saturate-90 hover:brightness-[0.4]"
+                      }`}
+                      sizes="155px"
+                    />
+                  ) : (
+                    <div className="absolute inset-0 bg-cream/[0.05]" />
+                  )}
+                  {/* Content */}
+                  <div className="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black/40 to-transparent">
+                    <span className="text-xl block mb-1">{FLAGS[area] || "🌍"}</span>
+                    <span className="font-serif text-[0.9rem] font-semibold text-cream">{area}</span>
+                  </div>
+                  {/* Check ring */}
+                  <div
+                    className={`absolute top-3 right-3 w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all duration-250 backdrop-blur-sm ${
+                      active
+                        ? "bg-accent border-accent"
+                        : "bg-black/20 border-cream/30"
+                    }`}
+                  >
+                    {active && (
+                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3">
+                        <path d="M20 6L9 17l-5-5" />
+                      </svg>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </section>
+      ))}
 
       {/* Categories */}
-      <section className="mb-14">
-        <h2 className="font-serif text-2xl font-semibold mb-6">Favorite Categories</h2>
+      <div className="mt-14 px-16">
+        <div className="flex items-center gap-4 mb-5">
+          <h2 className="font-serif text-lg font-semibold">Categories</h2>
+          <div className="flex-1 h-px bg-cream/[0.06]" />
+        </div>
         <div className="flex flex-wrap gap-2.5">
           {categories.map((cat) => {
             const active = selectedCategories.includes(cat);
@@ -128,20 +206,30 @@ export default function PreferencesPage() {
             );
           })}
         </div>
-      </section>
+      </div>
 
-      {/* Save */}
-      <div className="flex items-center gap-4">
-        <button
-          onClick={handleSave}
-          disabled={saving}
-          className="bg-accent text-cream px-8 py-3 rounded-lg text-sm font-medium hover:bg-accent-hover transition-colors disabled:opacity-50"
-        >
-          {saving ? "Saving…" : "Save Preferences"}
-        </button>
-        {saved && (
-          <span className="text-sm text-muted">Saved!</span>
-        )}
+      {/* Fixed save bar */}
+      <div className="fixed bottom-0 left-0 right-0 bg-dark/90 backdrop-blur-xl border-t border-cream/[0.06] px-16 py-4 flex items-center justify-between z-50">
+        <span className="text-sm text-cream/50">
+          <strong className="text-accent">{selectedCuisines.length}</strong>
+          {" "}cuisine{selectedCuisines.length !== 1 ? "s" : ""} selected
+          {selectedCategories.length > 0 && (
+            <>
+              {" · "}<strong className="text-accent">{selectedCategories.length}</strong>
+              {" "}categor{selectedCategories.length !== 1 ? "ies" : "y"}
+            </>
+          )}
+        </span>
+        <div className="flex items-center gap-3">
+          {saved && <span className="text-sm text-cream/40">Saved!</span>}
+          <button
+            onClick={handleSave}
+            disabled={saving}
+            className="bg-accent text-cream px-8 py-3 rounded-xl text-sm font-semibold hover:bg-accent-hover transition-colors disabled:opacity-50"
+          >
+            {saving ? "Saving…" : "Save Preferences"}
+          </button>
+        </div>
       </div>
     </main>
   );
