@@ -1,10 +1,10 @@
 import { auth } from "@clerk/nextjs/server";
-import { getRandomRecipes, getPopularRecipes, getAreas, getCategories, filterByArea, filterByCategory, getRecipeById } from "@/lib/mealdb";
+import { getPopularRecipes, getCategories, filterByArea, filterByCategory, getRecipeById } from "@/lib/mealdb";
 import { createServiceClient } from "@/lib/supabase";
 import RecipeCard from "@/components/RecipeCard";
 import DifficultyFilter from "@/components/DifficultyFilter";
 import SearchBar from "@/components/SearchBar";
-import CuisineCard from "@/components/CuisineCard";
+import CuisineMap from "@/components/CuisineMap";
 import Link from "next/link";
 import type { Recipe } from "@/lib/types";
 
@@ -70,7 +70,7 @@ export default async function Home() {
   const { userId } = await auth();
 
   // Base data always needed
-  const [areas, categories] = await Promise.all([getAreas(), getCategories()]);
+  const [categories] = await Promise.all([getCategories()]);
 
   let userPrefs: { cuisines: string[]; categories: string[] } | null = null;
   let savedAreas: string[] = [];
@@ -211,12 +211,10 @@ export default async function Home() {
       <div className="mx-12 h-px bg-cream/[0.06] mb-14" />
       <div className="px-12 mb-6">
         <h2 className="font-serif text-2xl font-semibold">Explore Cuisines</h2>
+        <p className="text-sm text-muted mt-1">Click a region to see its cuisines</p>
       </div>
-      <div className="px-12 grid grid-cols-6 gap-4 mb-20">
-        {areas.slice(0, 12).map((area) => (
-          <CuisineCard key={area} area={area} />
-        ))}
-      </div>
+      <CuisineMap />
+      <div className="mb-20" />
     </main>
   );
 }
