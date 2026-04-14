@@ -56,16 +56,17 @@ export default function PreferencesPage() {
       setLoading(false);
     });
 
-    // Fetch a representative dish image for each cuisine
+    // Fetch a representative dish image for each cuisine using filter-by-area
     const allAreas = REGIONS.flatMap((r) => r.areas);
     Promise.all(
       allAreas.map((area) =>
-        fetch(`/api/recipes/search?q=${encodeURIComponent(area)}`)
+        fetch(`https://www.themealdb.com/api/json/v1/1/filter.php?a=${encodeURIComponent(area)}`)
           .then((r) => r.json())
           .then((data) => ({
             area,
-            thumbnail: data.recipes?.[0]?.thumbnail || "",
+            thumbnail: data.meals?.[0]?.strMealThumb || "",
           }))
+          .catch(() => ({ area, thumbnail: "" }))
       )
     ).then((results: CuisineImage[]) => {
       const map: Record<string, string> = {};
