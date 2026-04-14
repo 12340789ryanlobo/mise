@@ -1,5 +1,5 @@
 import { auth } from "@clerk/nextjs/server";
-import { getRandomRecipes, getAreas, filterByArea, filterByCategory, getRecipeById } from "@/lib/mealdb";
+import { getRandomRecipes, getPopularRecipes, getAreas, filterByArea, filterByCategory, getRecipeById } from "@/lib/mealdb";
 import { createServiceClient } from "@/lib/supabase";
 import RecipeCard from "@/components/RecipeCard";
 import SearchBar from "@/components/SearchBar";
@@ -111,15 +111,15 @@ export default async function Home() {
           userPrefs?.categories ?? [],
           savedAreas,
           savedCategories,
-          8
+          12
         )
       : Promise.resolve([]),
-    getRandomRecipes(12),
+    getPopularRecipes(24),
   ]);
 
   // Deduplicate popular recipes against recommended
   const recIds = new Set(recommendedRecipes.map((r) => r.id));
-  const filteredPopular = popularRecipes.filter((r) => !recIds.has(r.id)).slice(0, 12);
+  const filteredPopular = popularRecipes.filter((r) => !recIds.has(r.id));
 
   return (
     <main className="min-h-screen">

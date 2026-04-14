@@ -90,3 +90,24 @@ export async function getAreas(): Promise<string[]> {
   const data = await res.json();
   return (data.meals || []).map((m: { strArea: string }) => m.strArea);
 }
+
+export async function getPopularRecipes(count: number = 24): Promise<Recipe[]> {
+  const cats = ["Chicken", "Beef", "Seafood", "Pasta", "Dessert", "Vegetarian", "Side", "Breakfast"];
+  const perCat = Math.ceil(count / cats.length);
+
+  const catResults = await Promise.all(
+    cats.map((cat) => filterByCategory(cat).then((meals) =>
+      meals.slice(0, perCat).map((m) => m.idMeal)
+    ))
+  );
+
+  // Flatten, shuffle, take what we need
+  const allIds = catResults.flat().sort(() => Math.random() - 0.5);
+  const uniqueIds = [...new Set(allIds)].slice(0, count);
+
+  const recipes = await Promise.all(
+    uniqueIds.map((id) => getRecipeById(id).catch(() => null))
+  );
+
+  return recipes.filter((r): r is Recipe => r !== null);
+}

@@ -12,7 +12,7 @@ export default async function CategoryPage({
   const meals = await filterByCategory(category);
 
   const detailed = await Promise.all(
-    meals.slice(0, 12).map((m) => getRecipeById(m.idMeal))
+    meals.slice(0, 24).map((m) => getRecipeById(m.idMeal))
   );
 
   const recipes: RecipePreview[] = detailed
