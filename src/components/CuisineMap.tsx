@@ -28,54 +28,60 @@ const REGIONS: Region[] = [
   { name: "Americas", cuisines: ["Mexican", "American", "Jamaican", "Canadian"] },
 ];
 
-// Map country names from TopoJSON to regions using longitude ranges + known names
-function getRegionForGeo(geo: { properties: { name: string }; id: string }): string | null {
-  const name = geo.properties?.name || "";
-  const id = geo.id;
+// Assign every country to a region — no gaps
+const COUNTRY_REGION: Record<string, string> = {};
 
-  // Explicit mappings for tricky countries
-  const explicitMap: Record<string, string> = {
-    "Russia": "Europe", "Turkey": "Middle East & Africa", "Egypt": "Middle East & Africa",
-    "Kazakhstan": "Asia", "Georgia": "Europe", "Armenia": "Europe",
-    "Azerbaijan": "Europe", "Cyprus": "Europe",
-    "Greenland": "Americas", "Papua New Guinea": "Asia", "Australia": "Asia",
-    "New Zealand": "Asia", "Indonesia": "Asia", "Timor-Leste": "Asia",
-  };
-  if (explicitMap[name]) return explicitMap[name];
+// Americas
+for (const id of [
+  "028","032","044","052","068","076","084","124","152","170","188",
+  "192","212","214","218","222","304","320","328","332","340","388",
+  "484","533","558","591","600","604","630","652","659","662","670",
+  "740","780","840","858","862","660","474","312","500","796",
+]) COUNTRY_REGION[id] = "Americas";
 
-  // By ISO numeric code ranges + known IDs
-  const asiaIds = new Set([
-    "004","050","064","096","104","116","144","156","275","356","360",
-    "364","368","376","392","398","400","410","414","418","422","458",
-    "462","496","512","524","586","608","634","643","682","702","704",
-    "760","762","764","784","792","795","860","887",
-  ]);
-  const europeIds = new Set([
-    "008","040","051","056","070","100","112","191","196","203","208",
-    "233","246","250","268","276","300","304","348","352","372","380",
-    "428","440","442","470","498","499","528","578","616","620","642",
-    "643","688","703","705","724","752","756","804","807","826",
-  ]);
-  const africaMEIds = new Set([
-    "012","024","072","108","120","140","148","174","178","180","204",
-    "226","231","232","262","266","270","288","324","384","404","426",
-    "430","434","450","454","466","478","504","508","516","562","566",
-    "624","646","678","686","694","706","710","716","728","729","732",
-    "736","748","768","788","800","818","834","854","887",
-    "364","368","376","400","414","422","512","634","682","760","784","792",
-  ]);
-  const americasIds = new Set([
-    "028","032","044","052","068","076","084","124","152","170","188",
-    "192","212","214","218","222","304","320","328","332","340","388",
-    "484","558","591","600","604","630","662","670","740","780","840","858","862",
-  ]);
+// Europe (includes Russia, Caucasus)
+for (const id of [
+  "008","020","040","051","056","070","100","112","191","196","203",
+  "208","233","234","246","250","268","276","292","300","304","348",
+  "352","372","380","428","438","440","442","470","492","498","499",
+  "528","578","616","620","642","643","674","688","703","705","724",
+  "744","752","756","804","807","826","831","832","833",
+]) COUNTRY_REGION[id] = "Europe";
 
-  if (asiaIds.has(id)) return "Asia";
-  if (europeIds.has(id)) return "Europe";
-  if (africaMEIds.has(id)) return "Middle East & Africa";
-  if (americasIds.has(id)) return "Americas";
+// Asia (includes Middle East countries NOT in our ME/Africa group, plus Oceania)
+for (const id of [
+  "004","048","050","064","096","104","116","144","156","158","242",
+  "275","356","360","376","392","398","400","408","410","414","418",
+  "422","458","462","496","512","524","586","608","634","682","702",
+  "704","760","762","764","784","792","795","860","887",
+  "036","090","162","166","184","258","296","520","540","548","554",
+  "570","574","580","583","584","585","598","612","776","798","876","882",
+]) COUNTRY_REGION[id] = "Asia";
 
-  return null;
+// Middle East & Africa — override some Asia ones + all of Africa
+for (const id of [
+  // Africa
+  "012","024","072","108","120","140","148","174","175","178","180",
+  "204","226","231","232","262","266","270","288","324","384","404",
+  "426","430","434","450","454","466","478","480","504","508","516",
+  "562","566","624","638","646","678","686","690","694","706","710",
+  "716","728","729","732","736","748","768","788","800","818","834","854",
+  // Middle East
+  "364","368","414","512","634","682","760","784","792","887","400","422","376","048","275",
+]) COUNTRY_REGION[id] = "Middle East & Africa";
+
+// Remaining unmapped countries
+COUNTRY_REGION["598"] = "Asia";       // Papua New Guinea
+COUNTRY_REGION["238"] = "Americas";   // Falkland Is.
+COUNTRY_REGION["260"] = "Middle East & Africa"; // Fr. S. Antarctic Lands
+COUNTRY_REGION["626"] = "Asia";       // Timor-Leste
+COUNTRY_REGION["894"] = "Middle East & Africa"; // Zambia
+COUNTRY_REGION["417"] = "Asia";       // Kyrgyzstan
+COUNTRY_REGION["031"] = "Europe";     // Azerbaijan
+COUNTRY_REGION["010"] = "Americas";   // Antarctica
+
+function getRegionForGeo(geo: { id: string }): string | null {
+  return COUNTRY_REGION[geo.id] || null;
 }
 
 export default function CuisineMap() {
