@@ -151,17 +151,16 @@ export default async function Home() {
           <Link
             key={cat.idCategory}
             href={`/category/${encodeURIComponent(cat.strCategory)}`}
-            className="group flex-shrink-0 w-[130px]"
+            className="group flex-shrink-0"
           >
-            <div className="relative w-[130px] h-[100px] rounded-xl overflow-hidden border border-cream/[0.06] mb-2 transition-all group-hover:border-accent/30 group-hover:-translate-y-0.5">
+            <div className="w-[120px] h-[120px] rounded-2xl overflow-hidden bg-cream/[0.06] border border-cream/[0.06] mb-2.5 transition-all group-hover:border-accent/30 group-hover:-translate-y-1 flex items-center justify-center p-4">
               <img
                 src={cat.strCategoryThumb}
                 alt={cat.strCategory}
-                className="w-full h-full object-contain p-3 opacity-80 group-hover:opacity-100 transition-opacity"
-                style={{ filter: "brightness(0.9) invert(0.9)" }}
+                className="w-full h-full object-contain opacity-90 group-hover:opacity-100 group-hover:scale-105 transition-all"
               />
             </div>
-            <span className="text-xs text-cream/50 font-medium group-hover:text-cream transition-colors">
+            <span className="text-xs text-cream/50 font-medium group-hover:text-cream transition-colors text-center block">
               {cat.strCategory}
             </span>
           </Link>
