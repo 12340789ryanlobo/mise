@@ -85,6 +85,12 @@ export async function getCategories(): Promise<Category[]> {
   return data.categories || [];
 }
 
+export async function searchByLetter(letter: string): Promise<Recipe[]> {
+  const res = await fetch(`${BASE}/search.php?f=${letter}`);
+  const data = await res.json();
+  return (data.meals || []).map(toRecipe);
+}
+
 export async function getAreas(): Promise<string[]> {
   const res = await fetch(`${BASE}/list.php?a=list`);
   const data = await res.json();

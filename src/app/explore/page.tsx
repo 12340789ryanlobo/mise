@@ -1,153 +1,227 @@
 "use client";
 
-import { useEffect, useState, Suspense } from "react";
+import { useEffect, useState, useRef, useCallback, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import Image from "next/image";
-import Link from "next/link";
-import DifficultyBadge from "@/components/DifficultyBadge";
-import CategoryPills from "@/components/CategoryPills";
-import SaveButton from "@/components/SaveButton";
+import RecipeCard from "@/components/RecipeCard";
 import type { Recipe } from "@/lib/types";
 
-const CATEGORIES = ["All", "Beef", "Chicken", "Seafood", "Pasta", "Dessert", "Vegetarian", "Breakfast", "Side"];
+const CATEGORIES = ["All", "Beef", "Chicken", "Seafood", "Pasta", "Dessert", "Vegetarian", "Breakfast", "Side", "Lamb", "Goat", "Starter"];
 const DIFFICULTIES = ["All", "Easy", "Medium", "Advanced"];
-
-export default function ExplorePage() {
-  return (
-    <Suspense fallback={<div className="flex items-center justify-center h-96 text-muted">Loading...</div>}>
-      <ExploreContent />
-    </Suspense>
-  );
-}
+const LETTERS = "abcdefghijklmnopqrstuvwxyz".split("");
 
 function ExploreContent() {
   const searchParams = useSearchParams();
   const areaParam = searchParams.get("area");
 
-  const [recipes, setRecipes] = useState<Recipe[]>([]);
-  const [index, setIndex] = useState(0);
+  const [allRecipes, setAllRecipes] = useState<Recipe[]>([]);
+  const [letterIndex, setLetterIndex] = useState(0);
   const [category, setCategory] = useState("All");
   const [difficulty, setDifficulty] = useState("All");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [exhausted, setExhausted] = useState(false);
 
+  const seenIds = useRef(new Set<string>());
+  const observerRef = useRef<HTMLDivElement>(null);
+
+  const fetchBatch = useCallback(async (startIndex: number): Promise<{ recipes: Recipe[]; nextIndex: number }> => {
+    const newRecipes: Recipe[] = [];
+    let idx = startIndex;
+
+    while (newRecipes.length < 12 && idx < LETTERS.length) {
+      const letter = LETTERS[idx];
+      try {
+        const res = await fetch(`/api/recipes/letter?l=${letter}`);
+        const data = await res.json();
+        for (const r of (data.recipes || []) as Recipe[]) {
+          if (!seenIds.current.has(r.id)) {
+            seenIds.current.add(r.id);
+            newRecipes.push(r);
+          }
+        }
+      } catch {
+        // skip failed letters
+      }
+      idx++;
+    }
+
+    return { recipes: newRecipes, nextIndex: idx };
+  }, []);
+
+  const fetchAreaRecipes = useCallback(async (area: string) => {
+    const res = await fetch(`/api/recipes/search?q=${encodeURIComponent(area)}`);
+    const data = await res.json();
+    return (data.recipes || []) as Recipe[];
+  }, []);
+
+  // Initial load
   useEffect(() => {
-    setLoading(true);
-    const url = areaParam
-      ? `/api/recipes/search?q=${encodeURIComponent(areaParam)}`
-      : "/api/recipes/random";
-    fetch(url)
-      .then((r) => r.json())
-      .then((data) => {
-        setRecipes(data.recipes || []);
-        setIndex(0);
-      })
-      .finally(() => setLoading(false));
-  }, [areaParam]);
+    setInitialLoading(true);
+    seenIds.current.clear();
+    setAllRecipes([]);
+    setLetterIndex(0);
+    setExhausted(false);
 
-  const filtered = recipes.filter((r) => {
+    if (areaParam) {
+      fetchAreaRecipes(areaParam).then((recipes) => {
+        for (const r of recipes) seenIds.current.add(r.id);
+        setAllRecipes(recipes);
+        setInitialLoading(false);
+        setExhausted(true);
+      });
+    } else {
+      fetchBatch(0).then(({ recipes, nextIndex }) => {
+        setAllRecipes(recipes);
+        setLetterIndex(nextIndex);
+        setInitialLoading(false);
+        if (nextIndex >= LETTERS.length) setExhausted(true);
+      });
+    }
+  }, [areaParam, fetchBatch, fetchAreaRecipes]);
+
+  const loadMore = useCallback(async () => {
+    if (loading || exhausted || areaParam) return;
+    setLoading(true);
+    const { recipes, nextIndex } = await fetchBatch(letterIndex);
+    setAllRecipes((prev) => [...prev, ...recipes]);
+    setLetterIndex(nextIndex);
+    if (nextIndex >= LETTERS.length) setExhausted(true);
+    setLoading(false);
+  }, [loading, exhausted, letterIndex, areaParam, fetchBatch]);
+
+  // Intersection observer for infinite scroll
+  useEffect(() => {
+    const el = observerRef.current;
+    if (!el) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting) loadMore();
+      },
+      { rootMargin: "400px" }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [loadMore]);
+
+  const filtered = allRecipes.filter((r) => {
     if (category !== "All" && r.category !== category) return false;
     if (difficulty !== "All" && r.difficulty !== difficulty.toLowerCase()) return false;
     return true;
   });
 
-  const current = filtered[index];
-
-  function prev() { setIndex((i) => Math.max(0, i - 1)); }
-  function next() { setIndex((i) => Math.min(filtered.length - 1, i + 1)); }
-
   return (
     <main className="min-h-screen">
-      {/* Filter bar */}
-      <div className="px-12 py-6 border-b border-border flex items-center gap-6">
-        <span className="text-xs uppercase tracking-[2px] text-cream/35 font-semibold">
-          {areaParam ? areaParam : "Browsing"}
-        </span>
-        <CategoryPills categories={CATEGORIES} selected={category} onSelect={(c) => { setCategory(c); setIndex(0); }} />
-      </div>
-      <div className="px-12 py-3 flex items-center gap-3">
-        <span className="text-xs uppercase tracking-[2px] text-cream/35 font-semibold">Difficulty</span>
-        {DIFFICULTIES.map((d) => (
-          <button
-            key={d}
-            onClick={() => { setDifficulty(d); setIndex(0); }}
-            className={`px-4 py-1.5 rounded-full text-xs transition-all ${
-              difficulty === d
-                ? "bg-accent border-accent text-cream"
-                : "bg-cream/[0.04] border border-cream/[0.1] text-cream/55 hover:border-accent/40 hover:text-cream"
-            }`}
-          >
-            {d}
-          </button>
-        ))}
+      {/* Header */}
+      <div className="px-12 pt-10 pb-2">
+        <p className="text-xs uppercase tracking-[3px] text-accent font-semibold mb-3">
+          {areaParam ? areaParam : "Discover"}
+        </p>
+        <h1 className="font-serif text-4xl font-bold tracking-tight">
+          {areaParam ? `${areaParam} Recipes` : "Explore Recipes"}
+        </h1>
+        <p className="text-sm text-muted mt-2">
+          {areaParam
+            ? `${filtered.length} recipes`
+            : "Keep scrolling — there's always more to discover"}
+        </p>
       </div>
 
-      {/* Featured card */}
-      {loading ? (
-        <div className="flex items-center justify-center h-96 text-muted">Loading...</div>
-      ) : !current ? (
-        <div className="flex items-center justify-center h-96 text-muted">No recipes found</div>
-      ) : (
-        <div className="flex flex-col items-center px-12 py-10">
-          <div className="relative w-full max-w-4xl rounded-3xl overflow-hidden border border-cream/[0.06]">
-            <div className="relative aspect-video">
-              <Image
-                src={current.thumbnail}
-                alt={current.name}
-                fill
-                className="object-cover"
-                sizes="900px"
-                priority
-              />
-            </div>
-            {current.youtube && (
-              <div className="absolute top-5 left-5 bg-black/50 backdrop-blur-sm rounded-lg px-3.5 py-2 flex items-center gap-2 text-xs text-cream">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="#c4472a"><polygon points="5 3 19 12 5 21 5 3" /></svg>
-                Video available
-              </div>
-            )}
-            <SaveButton
-              recipe={current}
-              className="absolute top-5 right-5 bg-black/50 backdrop-blur-sm rounded-full w-11 h-11 flex items-center justify-center hover:bg-accent"
-            />
-            <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/85 to-transparent px-9 pb-8 pt-12">
-              <div className="flex gap-2 mb-3">
-                <span className="bg-accent/80 text-white text-[0.7rem] font-semibold px-3 py-1 rounded-full">{current.area}</span>
-                <span className="bg-accent/80 text-white text-[0.7rem] font-semibold px-3 py-1 rounded-full">{current.category}</span>
-                <DifficultyBadge difficulty={current.difficulty} />
-              </div>
-              <h2 className="font-serif text-3xl font-bold tracking-tight mb-2">{current.name}</h2>
-              <p className="text-sm text-cream/55 max-w-md leading-relaxed">
-                {current.ingredients.length} ingredients · {current.instructions.split("\r\n").filter(Boolean).length} steps
-              </p>
-            </div>
-          </div>
-
-          {/* Navigation */}
-          <div className="flex items-center gap-6 mt-6">
-            <button onClick={prev} disabled={index === 0} className="w-12 h-12 rounded-full border border-cream/15 flex items-center justify-center text-cream hover:border-accent hover:bg-accent/10 transition-all disabled:opacity-30">←</button>
-            <span className="text-sm text-cream/35"><strong className="text-cream">{index + 1}</strong> / {filtered.length}</span>
-            <button onClick={next} disabled={index === filtered.length - 1} className="w-12 h-12 rounded-full border border-cream/15 flex items-center justify-center text-cream hover:border-accent hover:bg-accent/10 transition-all disabled:opacity-30">→</button>
-            <Link href={`/recipe/${current.id}`} className="bg-accent text-cream px-6 py-3 rounded-xl text-sm font-semibold hover:bg-accent-hover transition-colors ml-4">
-              View Full Recipe →
-            </Link>
-          </div>
-
-          {/* Thumbnail strip */}
-          <div className="flex gap-3 mt-7 max-w-4xl w-full overflow-x-auto pb-2">
-            {filtered.map((r, i) => (
+      {/* Sticky filter bar */}
+      <div className="px-12 py-4 flex items-center gap-6 border-b border-border sticky top-0 bg-dark/90 backdrop-blur-lg z-40">
+        <div className="flex items-center gap-2">
+          <span className="text-xs uppercase tracking-[2px] text-cream/30 font-semibold mr-1">Category</span>
+          <div className="flex gap-1.5 overflow-x-auto">
+            {CATEGORIES.map((cat) => (
               <button
-                key={r.id}
-                onClick={() => setIndex(i)}
-                className={`relative w-28 h-20 rounded-xl overflow-hidden shrink-0 border-2 transition-all ${
-                  i === index ? "border-accent opacity-100" : "border-transparent opacity-50 hover:opacity-80"
+                key={cat}
+                onClick={() => setCategory(cat)}
+                className={`px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap transition-all ${
+                  category === cat
+                    ? "bg-accent text-cream"
+                    : "bg-cream/[0.04] border border-cream/[0.1] text-cream/55 hover:border-accent/40 hover:text-cream"
                 }`}
               >
-                <Image src={r.thumbnail} alt={r.name} fill className="object-cover" sizes="112px" />
+                {cat}
               </button>
             ))}
           </div>
         </div>
+        <div className="w-px h-6 bg-cream/[0.08]" />
+        <div className="flex items-center gap-2">
+          <span className="text-xs uppercase tracking-[2px] text-cream/30 font-semibold mr-1">Difficulty</span>
+          {DIFFICULTIES.map((d) => (
+            <button
+              key={d}
+              onClick={() => setDifficulty(d)}
+              className={`px-3.5 py-1.5 rounded-full text-xs transition-all ${
+                difficulty === d
+                  ? "bg-accent text-cream"
+                  : "bg-cream/[0.04] border border-cream/[0.1] text-cream/55 hover:border-accent/40 hover:text-cream"
+              }`}
+            >
+              {d}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Recipe grid */}
+      {initialLoading ? (
+        <div className="flex items-center justify-center h-64 text-muted">
+          <div className="text-center">
+            <div className="w-8 h-8 border-2 border-accent/30 border-t-accent rounded-full animate-spin mx-auto mb-4" />
+            Loading recipes...
+          </div>
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="flex items-center justify-center h-64 text-muted">
+          No recipes match your filters
+        </div>
+      ) : (
+        <>
+          <div className="px-12 pt-8 grid grid-cols-4 gap-6">
+            {filtered.map((r) => (
+              <RecipeCard
+                key={r.id}
+                recipe={{
+                  id: r.id,
+                  name: r.name,
+                  thumbnail: r.thumbnail,
+                  area: r.area,
+                  difficulty: r.difficulty,
+                }}
+              />
+            ))}
+          </div>
+
+          {/* Infinite scroll trigger */}
+          <div ref={observerRef} className="h-20 flex items-center justify-center">
+            {loading && (
+              <div className="flex items-center gap-3 text-muted text-sm">
+                <div className="w-5 h-5 border-2 border-accent/30 border-t-accent rounded-full animate-spin" />
+                Loading more...
+              </div>
+            )}
+            {exhausted && !loading && (
+              <p className="text-cream/20 text-sm py-8">You've seen them all!</p>
+            )}
+          </div>
+        </>
       )}
+
+      <div className="h-8" />
     </main>
+  );
+}
+
+export default function ExplorePage() {
+  return (
+    <Suspense fallback={
+      <div className="flex items-center justify-center min-h-screen text-muted">Loading...</div>
+    }>
+      <ExploreContent />
+    </Suspense>
   );
 }
