@@ -129,11 +129,11 @@ export default async function Home() {
           Discover · Prep · Cook
         </p>
         <h1 className="font-serif text-6xl font-bold tracking-tight leading-tight">
-          Everything in <em className="text-accent">its place.</em>
+          Every flavor, <em className="text-accent">explored.</em>
         </h1>
         <p className="text-lg text-muted mt-5 max-w-lg leading-relaxed">
-          Find recipes worth making, see exactly what you need, and cook with
-          clarity — one step at a time.
+          Discover recipes from every corner of the world, prep with intention,
+          and cook with confidence — one step at a time.
         </p>
       </div>
 

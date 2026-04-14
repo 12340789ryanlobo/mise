@@ -10,7 +10,7 @@ export default function Nav() {
   return (
     <nav className="flex items-center justify-between px-12 py-5 border-b border-border">
       <Link href="/" className="font-serif text-2xl font-bold tracking-tight">
-        mise<span className="text-accent">.</span>
+        saveur<span className="text-accent">.</span>
       </Link>
       <div className="flex gap-8 text-sm">
         <Link

@@ -1,4 +1,4 @@
-# mise
+# saveur
 
 Recipe discovery & cooking companion. Browse recipes visually, prep with clarity, cook step-by-step. Save favorites to your personal cookbook.
 

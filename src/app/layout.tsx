@@ -11,8 +11,8 @@ const playfair = Playfair_Display({
 });
 
 export const metadata: Metadata = {
-  title: "mise — everything in its place",
-  description: "Discover recipes, prep with clarity, cook with confidence.",
+  title: "saveur — every flavor, explored",
+  description: "Discover recipes from every corner of the world. Taste boldly.",
 };
 
 export default function RootLayout({
