@@ -1,5 +1,5 @@
 import { auth } from "@clerk/nextjs/server";
-import { getRandomRecipes, getPopularRecipes, getAreas, filterByArea, filterByCategory, getRecipeById } from "@/lib/mealdb";
+import { getRandomRecipes, getPopularRecipes, getAreas, getCategories, filterByArea, filterByCategory, getRecipeById } from "@/lib/mealdb";
 import { createServiceClient } from "@/lib/supabase";
 import RecipeCard from "@/components/RecipeCard";
 import DifficultyFilter from "@/components/DifficultyFilter";
@@ -10,7 +10,6 @@ import type { Recipe } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-const CATEGORY_PILLS = ["Beef", "Chicken", "Seafood", "Pasta", "Dessert", "Vegetarian", "Breakfast", "Side", "Lamb"];
 
 async function getRecommendedRecipes(
   preferredCuisines: string[],
@@ -71,7 +70,7 @@ export default async function Home() {
   const { userId } = await auth();
 
   // Base data always needed
-  const [areas] = await Promise.all([getAreas()]);
+  const [areas, categories] = await Promise.all([getAreas(), getCategories()]);
 
   let userPrefs: { cuisines: string[]; categories: string[] } | null = null;
   let savedAreas: string[] = [];
@@ -112,7 +111,7 @@ export default async function Home() {
           userPrefs?.categories ?? [],
           savedAreas,
           savedCategories,
-          12
+          20
         )
       : Promise.resolve([]),
     getPopularRecipes(24),
@@ -144,17 +143,27 @@ export default async function Home() {
       </div>
 
       {/* Browse by Category */}
-      <div className="px-12 mb-6">
+      <div className="px-12 mb-5">
         <h2 className="font-serif text-2xl font-semibold">Browse by Category</h2>
       </div>
-      <div className="px-12 flex gap-2.5 flex-wrap mb-14">
-        {CATEGORY_PILLS.map((cat) => (
+      <div className="px-12 flex gap-4 overflow-x-auto pb-4 mb-12" style={{ WebkitOverflowScrolling: "touch" }}>
+        {categories.map((cat) => (
           <Link
-            key={cat}
-            href={`/category/${encodeURIComponent(cat)}`}
-            className="px-5 py-2.5 rounded-full text-sm bg-cream/[0.04] border border-cream/[0.1] text-cream/55 hover:border-accent/40 hover:text-cream transition-all"
+            key={cat.idCategory}
+            href={`/category/${encodeURIComponent(cat.strCategory)}`}
+            className="group flex-shrink-0 w-[130px]"
           >
-            {cat}
+            <div className="relative w-[130px] h-[100px] rounded-xl overflow-hidden border border-cream/[0.06] mb-2 transition-all group-hover:border-accent/30 group-hover:-translate-y-0.5">
+              <img
+                src={cat.strCategoryThumb}
+                alt={cat.strCategory}
+                className="w-full h-full object-contain p-3 opacity-80 group-hover:opacity-100 transition-opacity"
+                style={{ filter: "brightness(0.9) invert(0.9)" }}
+              />
+            </div>
+            <span className="text-xs text-cream/50 font-medium group-hover:text-cream transition-colors">
+              {cat.strCategory}
+            </span>
           </Link>
         ))}
       </div>
@@ -169,6 +178,7 @@ export default async function Home() {
             </Link>
           </div>
           <DifficultyFilter
+            initialCount={4}
             recipes={recommendedRecipes.map((r) => ({
               id: r.id,
               name: r.name,
