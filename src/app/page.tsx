@@ -2,6 +2,7 @@ import { auth } from "@clerk/nextjs/server";
 import { getRandomRecipes, getPopularRecipes, getAreas, filterByArea, filterByCategory, getRecipeById } from "@/lib/mealdb";
 import { createServiceClient } from "@/lib/supabase";
 import RecipeCard from "@/components/RecipeCard";
+import DifficultyFilter from "@/components/DifficultyFilter";
 import SearchBar from "@/components/SearchBar";
 import CuisineCard from "@/components/CuisineCard";
 import Link from "next/link";
@@ -192,20 +193,15 @@ export default async function Home() {
           View all →
         </Link>
       </div>
-      <div className="px-12 grid grid-cols-4 gap-6 mb-16">
-        {filteredPopular.map((r) => (
-          <RecipeCard
-            key={r.id}
-            recipe={{
-              id: r.id,
-              name: r.name,
-              thumbnail: r.thumbnail,
-              area: r.area,
-              difficulty: r.difficulty,
-            }}
-          />
-        ))}
-      </div>
+      <DifficultyFilter
+        recipes={filteredPopular.map((r) => ({
+          id: r.id,
+          name: r.name,
+          thumbnail: r.thumbnail,
+          area: r.area,
+          difficulty: r.difficulty,
+        }))}
+      />
 
       {/* Explore Cuisines */}
       <div className="mx-12 h-px bg-cream/[0.06] mb-14" />
