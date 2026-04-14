@@ -1,18 +1,125 @@
-import { getRandomRecipes, getAreas } from "@/lib/mealdb";
+import { auth } from "@clerk/nextjs/server";
+import { getRandomRecipes, getAreas, filterByArea, filterByCategory, getRecipeById } from "@/lib/mealdb";
+import { createServiceClient } from "@/lib/supabase";
 import RecipeCard from "@/components/RecipeCard";
 import SearchBar from "@/components/SearchBar";
 import CuisineCard from "@/components/CuisineCard";
 import Link from "next/link";
+import type { Recipe } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 const CATEGORY_PILLS = ["Beef", "Chicken", "Seafood", "Pasta", "Dessert", "Vegetarian", "Breakfast", "Side", "Lamb"];
 
-export default async function Home() {
-  const [recipes, areas] = await Promise.all([
-    getRandomRecipes(8),
-    getAreas(),
+async function getRecommendedRecipes(
+  preferredCuisines: string[],
+  preferredCategories: string[],
+  savedAreas: string[],
+  savedCategories: string[],
+  count: number
+): Promise<Recipe[]> {
+  const seen = new Set<string>();
+  const recipes: Recipe[] = [];
+
+  // Merge preferences with saved recipe signals, dedup
+  const cuisinePool = [...new Set([...preferredCuisines, ...savedAreas])];
+  const categoryPool = [...new Set([...preferredCategories, ...savedCategories])];
+
+  // Fetch up to 3 from each preferred cuisine
+  const cuisinePromises = cuisinePool.slice(0, 4).map((area) =>
+    filterByArea(area).then((results) =>
+      results.slice(0, 4).map((r) => r.idMeal)
+    )
+  );
+
+  // Fetch up to 3 from each preferred category
+  const categoryPromises = categoryPool.slice(0, 3).map((cat) =>
+    filterByCategory(cat).then((results) =>
+      results.slice(0, 3).map((r) => r.idMeal)
+    )
+  );
+
+  const [cuisineIds, categoryIds] = await Promise.all([
+    Promise.all(cuisinePromises),
+    Promise.all(categoryPromises),
   ]);
+
+  const allIds = [...cuisineIds.flat(), ...categoryIds.flat()];
+
+  // Shuffle to mix cuisines/categories
+  allIds.sort(() => Math.random() - 0.5);
+
+  // Fetch full recipes in parallel, limit to needed count
+  const uniqueIds = [...new Set(allIds)].slice(0, count * 2);
+  const detailResults = await Promise.all(
+    uniqueIds.map((id) => getRecipeById(id).catch(() => null))
+  );
+
+  for (const recipe of detailResults) {
+    if (!recipe) continue;
+    if (seen.has(recipe.id)) continue;
+    seen.add(recipe.id);
+    recipes.push(recipe);
+    if (recipes.length >= count) break;
+  }
+
+  return recipes;
+}
+
+export default async function Home() {
+  const { userId } = await auth();
+
+  // Base data always needed
+  const [areas] = await Promise.all([getAreas()]);
+
+  let userPrefs: { cuisines: string[]; categories: string[] } | null = null;
+  let savedAreas: string[] = [];
+  let savedCategories: string[] = [];
+
+  if (userId) {
+    const sb = createServiceClient();
+    const [prefsResult, savedResult] = await Promise.all([
+      sb.from("user_preferences").select("cuisines, categories").eq("user_id", userId).maybeSingle(),
+      sb.from("saved_recipes").select("area, category").eq("user_id", userId),
+    ]);
+
+    if (prefsResult.data) userPrefs = prefsResult.data;
+
+    if (savedResult.data && savedResult.data.length > 0) {
+      const areaCounts: Record<string, number> = {};
+      const catCounts: Record<string, number> = {};
+      for (const r of savedResult.data) {
+        if (r.area) areaCounts[r.area] = (areaCounts[r.area] || 0) + 1;
+        if (r.category) catCounts[r.category] = (catCounts[r.category] || 0) + 1;
+      }
+      // Top 3 most-saved areas and categories
+      savedAreas = Object.entries(areaCounts).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => k);
+      savedCategories = Object.entries(catCounts).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => k);
+    }
+  }
+
+  const hasPreferences =
+    (userPrefs?.cuisines?.length ?? 0) > 0 ||
+    (userPrefs?.categories?.length ?? 0) > 0 ||
+    savedAreas.length > 0;
+
+  // Fetch personalized + popular in parallel
+  const [recommendedRecipes, popularRecipes] = await Promise.all([
+    hasPreferences
+      ? getRecommendedRecipes(
+          userPrefs?.cuisines ?? [],
+          userPrefs?.categories ?? [],
+          savedAreas,
+          savedCategories,
+          8
+        )
+      : Promise.resolve([]),
+    getRandomRecipes(12),
+  ]);
+
+  // Deduplicate popular recipes against recommended
+  const recIds = new Set(recommendedRecipes.map((r) => r.id));
+  const filteredPopular = popularRecipes.filter((r) => !recIds.has(r.id)).slice(0, 12);
 
   return (
     <main className="min-h-screen">
@@ -51,6 +158,33 @@ export default async function Home() {
         ))}
       </div>
 
+      {/* Recommended for You — only shown when signed in with preferences */}
+      {hasPreferences && recommendedRecipes.length > 0 && (
+        <>
+          <div className="px-12 mb-6 flex items-baseline gap-4">
+            <h2 className="font-serif text-2xl font-semibold">Recommended for You</h2>
+            <Link href="/preferences" className="text-accent text-sm">
+              Edit preferences →
+            </Link>
+          </div>
+          <div className="px-12 grid grid-cols-4 gap-6 mb-16">
+            {recommendedRecipes.map((r) => (
+              <RecipeCard
+                key={r.id}
+                recipe={{
+                  id: r.id,
+                  name: r.name,
+                  thumbnail: r.thumbnail,
+                  area: r.area,
+                  difficulty: r.difficulty,
+                }}
+              />
+            ))}
+          </div>
+          <div className="mx-12 h-px bg-cream/[0.06] mb-14" />
+        </>
+      )}
+
       {/* Popular Recipes */}
       <div className="px-12 mb-6 flex items-baseline gap-4">
         <h2 className="font-serif text-2xl font-semibold">Popular Recipes</h2>
@@ -59,7 +193,7 @@ export default async function Home() {
         </Link>
       </div>
       <div className="px-12 grid grid-cols-4 gap-6 mb-16">
-        {recipes.map((r) => (
+        {filteredPopular.map((r) => (
           <RecipeCard
             key={r.id}
             recipe={{
