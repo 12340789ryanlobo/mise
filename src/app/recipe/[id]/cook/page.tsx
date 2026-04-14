@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import type { Recipe } from "@/lib/types";
+import { parseSteps } from "@/lib/parse-steps";
 
 export default function CookMode() {
   const params = useParams();
@@ -20,10 +21,7 @@ export default function CookMode() {
     return <div className="flex items-center justify-center min-h-screen text-muted">Loading...</div>;
   }
 
-  const steps = recipe.instructions
-    .split(/\r?\n/)
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0);
+  const steps = parseSteps(recipe.instructions);
 
   const isFirst = step === 0;
   const isLast = step === steps.length - 1;

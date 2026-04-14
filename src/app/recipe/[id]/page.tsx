@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import DifficultyBadge from "@/components/DifficultyBadge";
+import { parseSteps } from "@/lib/parse-steps";
 import SaveButton from "@/components/SaveButton";
 
 export default async function RecipePage({
@@ -14,10 +15,7 @@ export default async function RecipePage({
   const recipe = await getRecipeById(id);
   if (!recipe) notFound();
 
-  const steps = recipe.instructions
-    .split(/\r?\n/)
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0);
+  const steps = parseSteps(recipe.instructions);
 
   const youtubeId = recipe.youtube?.match(
     /(?:youtu\.be\/|youtube\.com\/watch\?v=)([^&\s]+)/
