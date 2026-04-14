@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { ComposableMap, Geographies, Geography } from "react-simple-maps";
 import Link from "next/link";
 
@@ -19,59 +19,67 @@ const FLAGS: Record<string, string> = {
 interface Region {
   name: string;
   cuisines: string[];
-  // ISO 3166-1 numeric country codes for highlighting
-  countryCodes: string[];
 }
 
 const REGIONS: Region[] = [
-  {
-    name: "Asia",
-    cuisines: ["Thai", "Japanese", "Indian", "Chinese", "Malaysian", "Vietnamese", "Korean", "Filipino"],
-    countryCodes: [
-      "764", "392", "356", "156", "458", "704", "410", "608", // TH, JP, IN, CN, MY, VN, KR, PH
-      "360", "144", "104", "418", "116", "496", "586", "524", // ID, LK, MM, LA, KH, MN, PK, NP
-      "050", "064", // BD, BT
-    ],
-  },
-  {
-    name: "Europe",
-    cuisines: ["Italian", "French", "Greek", "Spanish", "British", "Irish", "Croatian", "Polish", "Dutch", "Portuguese", "Russian"],
-    countryCodes: [
-      "380", "250", "300", "724", "826", "372", "191", "616", "528", "620", "643", // IT, FR, GR, ES, GB, IE, HR, PL, NL, PT, RU
-      "276", "040", "756", "056", "208", "578", "752", "246", "203", "703", "348", // DE, AT, CH, BE, DK, NO, SE, FI, CZ, SK, HU
-      "642", "100", "804", "070", "688", "008", "807", "499", "440", "428", "233", // RO, BG, UA, BA, RS, AL, MK, ME, LT, LV, EE
-    ],
-  },
-  {
-    name: "Middle East & Africa",
-    cuisines: ["Moroccan", "Egyptian", "Kenyan", "Tunisian", "Turkish"],
-    countryCodes: [
-      "504", "818", "404", "788", "792", // MA, EG, KE, TN, TR
-      "682", "784", "414", "512", "634", "400", "422", "760", "368", "364", // SA, AE, KW, OM, QA, JO, LB, SY, IQ, IR
-      "012", "434", "736", "180", "024", "710", "566", "288", "854", "834", // DZ, LY, SD, CD, AO, ZA, NG, GH, BF, TZ
-      "800", "508", "384", "694", "324", "768", // UG, MZ, CI, SL, GN, TG
-    ],
-  },
-  {
-    name: "Americas",
-    cuisines: ["Mexican", "American", "Jamaican", "Canadian"],
-    countryCodes: [
-      "484", "840", "388", "124", // MX, US, JM, CA
-      "076", "032", "152", "170", "604", "862", "218", "068", "600", "858", // BR, AR, CL, CO, PE, VE, EC, BO, PY, UY
-      "320", "340", "188", "591", "214", "332", "192", "780", // GT, HN, CR, PA, DO, HT, CU, TT
-    ],
-  },
+  { name: "Asia", cuisines: ["Thai", "Japanese", "Indian", "Chinese", "Malaysian", "Vietnamese", "Korean", "Filipino"] },
+  { name: "Europe", cuisines: ["Italian", "French", "Greek", "Spanish", "British", "Irish", "Croatian", "Polish", "Dutch", "Portuguese", "Russian"] },
+  { name: "Middle East & Africa", cuisines: ["Moroccan", "Egyptian", "Kenyan", "Tunisian", "Turkish"] },
+  { name: "Americas", cuisines: ["Mexican", "American", "Jamaican", "Canadian"] },
 ];
+
+// Map country names from TopoJSON to regions using longitude ranges + known names
+function getRegionForGeo(geo: { properties: { name: string }; id: string }): string | null {
+  const name = geo.properties?.name || "";
+  const id = geo.id;
+
+  // Explicit mappings for tricky countries
+  const explicitMap: Record<string, string> = {
+    "Russia": "Europe", "Turkey": "Middle East & Africa", "Egypt": "Middle East & Africa",
+    "Kazakhstan": "Asia", "Georgia": "Europe", "Armenia": "Europe",
+    "Azerbaijan": "Europe", "Cyprus": "Europe",
+    "Greenland": "Americas", "Papua New Guinea": "Asia", "Australia": "Asia",
+    "New Zealand": "Asia", "Indonesia": "Asia", "Timor-Leste": "Asia",
+  };
+  if (explicitMap[name]) return explicitMap[name];
+
+  // By ISO numeric code ranges + known IDs
+  const asiaIds = new Set([
+    "004","050","064","096","104","116","144","156","275","356","360",
+    "364","368","376","392","398","400","410","414","418","422","458",
+    "462","496","512","524","586","608","634","643","682","702","704",
+    "760","762","764","784","792","795","860","887",
+  ]);
+  const europeIds = new Set([
+    "008","040","051","056","070","100","112","191","196","203","208",
+    "233","246","250","268","276","300","304","348","352","372","380",
+    "428","440","442","470","498","499","528","578","616","620","642",
+    "643","688","703","705","724","752","756","804","807","826",
+  ]);
+  const africaMEIds = new Set([
+    "012","024","072","108","120","140","148","174","178","180","204",
+    "226","231","232","262","266","270","288","324","384","404","426",
+    "430","434","450","454","466","478","504","508","516","562","566",
+    "624","646","678","686","694","706","710","716","728","729","732",
+    "736","748","768","788","800","818","834","854","887",
+    "364","368","376","400","414","422","512","634","682","760","784","792",
+  ]);
+  const americasIds = new Set([
+    "028","032","044","052","068","076","084","124","152","170","188",
+    "192","212","214","218","222","304","320","328","332","340","388",
+    "484","558","591","600","604","630","662","670","740","780","840","858","862",
+  ]);
+
+  if (asiaIds.has(id)) return "Asia";
+  if (europeIds.has(id)) return "Europe";
+  if (africaMEIds.has(id)) return "Middle East & Africa";
+  if (americasIds.has(id)) return "Americas";
+
+  return null;
+}
 
 export default function CuisineMap() {
   const [activeRegion, setActiveRegion] = useState<Region>(REGIONS[0]);
-
-  // Build a set of highlighted country codes for the active region
-  const highlightedCodes = new Set(activeRegion.countryCodes);
-
-  function getRegionForCountry(code: string): Region | undefined {
-    return REGIONS.find((r) => r.countryCodes.includes(code));
-  }
 
   return (
     <div>
@@ -100,34 +108,36 @@ export default function CuisineMap() {
             style={{ width: "100%", height: "auto" }}
           >
             <Geographies geography={GEO_URL}>
-              {({ geographies }) =>
+              {({ geographies }: { geographies: Array<{ rsmKey: string; id: string; properties: { name: string } }> }) =>
                 geographies.map((geo) => {
-                  const code = geo.id;
-                  const isHighlighted = highlightedCodes.has(code);
-                  const region = getRegionForCountry(code);
+                  const geoRegion = getRegionForGeo(geo);
+                  const isHighlighted = geoRegion === activeRegion.name;
 
                   return (
                     <Geography
                       key={geo.rsmKey}
                       geography={geo}
                       onClick={() => {
-                        if (region) setActiveRegion(region);
+                        if (geoRegion) {
+                          const r = REGIONS.find((reg) => reg.name === geoRegion);
+                          if (r) setActiveRegion(r);
+                        }
                       }}
                       style={{
                         default: {
                           fill: isHighlighted ? "#c4472a" : "rgba(250,247,242,0.08)",
-                          stroke: "rgba(250,247,242,0.06)",
-                          strokeWidth: 0.5,
+                          stroke: "rgba(250,247,242,0.04)",
+                          strokeWidth: 0.4,
                           outline: "none",
-                          cursor: region ? "pointer" : "default",
+                          cursor: geoRegion ? "pointer" : "default",
                           transition: "fill 0.3s ease",
                         },
                         hover: {
                           fill: isHighlighted ? "#d4553a" : "rgba(250,247,242,0.15)",
-                          stroke: "rgba(250,247,242,0.1)",
-                          strokeWidth: 0.5,
+                          stroke: "rgba(250,247,242,0.08)",
+                          strokeWidth: 0.4,
                           outline: "none",
-                          cursor: region ? "pointer" : "default",
+                          cursor: geoRegion ? "pointer" : "default",
                         },
                         pressed: {
                           fill: isHighlighted ? "#a83b24" : "rgba(250,247,242,0.12)",
@@ -144,7 +154,7 @@ export default function CuisineMap() {
       </div>
 
       {/* Cuisines for selected region */}
-      <div className="px-12 mb-6">
+      <div className="px-12 mb-5">
         <h3 className="font-serif text-lg font-semibold mb-1">{activeRegion.name}</h3>
         <p className="text-xs text-cream/35">{activeRegion.cuisines.length} cuisines</p>
       </div>

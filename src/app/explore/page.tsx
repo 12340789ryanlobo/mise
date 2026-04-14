@@ -49,7 +49,7 @@ function ExploreContent() {
   }, []);
 
   const fetchAreaRecipes = useCallback(async (area: string) => {
-    const res = await fetch(`/api/recipes/search?q=${encodeURIComponent(area)}`);
+    const res = await fetch(`/api/recipes/area?a=${encodeURIComponent(area)}`);
     const data = await res.json();
     return (data.recipes || []) as Recipe[];
   }, []);
